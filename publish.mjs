@@ -22,6 +22,37 @@ const CACHE = join(OUT, '.cache');
 const PUBLISH = process.argv.includes('--publish');
 
 const FRP_VERSION = '0.72.0';
+
+/** npm Trust & Safety 用来判断双用途内容：这是官方 frp 二进制，用途是用户自己的私有机隧道。 */
+const DISCLOSURE = `DISCLOSURE
+
+This package contains the unmodified official frp (Fast Reverse Proxy) binary
+released by the open-source project at https://github.com/fatedier/frp,
+version ${FRP_VERSION}, Apache-2.0.
+
+frp is a general-purpose reverse-proxy / tunneling tool. The binaries in this
+package have two intended legitimate uses:
+
+1. frpc runs on a user's own computer and connects outbound to a server the
+   user controls, exposing a local development service to that server.
+2. frps (included only in the linux-x64 package) runs on a server the user
+   controls and accepts those outbound connections.
+
+Intended use in DSH Mobile: the user buys and controls their own Alibaba Cloud
+ECS instance, and runs a private frp tunnel so their phone can reach their own
+computer. The tunnel is authenticated with a random 48-hex-character token
+generated locally and stored only on the user's machines. There is no default
+or shared credential, no additional remote-execution interface beyond frp's
+documented protocol, and no hidden behavior.
+
+The package does not modify the binary. Each archive and each executable is
+verified against pinned SHA-256 values from the official release. No code is
+added, no obfuscation, and no files beyond the binary, LICENSE, NOTICE and this
+DISCLOSURE are shipped.
+
+The binaries are commonly misdetected by antivirus engines as HackTool/PUA
+because frp is a dual-use networking tool.
+`;
 const RELEASE = `https://github.com/fatedier/frp/releases/download/v${FRP_VERSION}`;
 // 国内常连不上 GitHub，按顺序回退；只换传输路径，字节仍按下面的 sha256 校验。
 const MIRRORS = [
@@ -122,7 +153,9 @@ function packageJson(id) {
     license: 'Apache-2.0',
     os: [os],
     cpu: [cpu],
-    files: ['frpc', 'frpc.exe', 'frps', 'LICENSE', 'NOTICE.md'],
+    // npm 双用途政策（2026-07 起）：声明后会按双用途内容额外扫描，仍须 Trust & Safety 审核。
+    contentPolicy: { class: 'dual-use' },
+    files: ['frpc', 'frpc.exe', 'frps', 'LICENSE', 'NOTICE.md', 'DISCLOSURE'],
     repository: { type: 'git', url: 'git+https://github.com/WNLUO/dsh-mobile-frp.git' },
     publishConfig: { access: 'public' },
   };
@@ -154,6 +187,7 @@ async function build(id, asset) {
       writeFileSync(join(dir, 'frps'), frpsBytes, { mode: 0o755 });
     }
 
+    writeFileSync(join(dir, 'DISCLOSURE'), DISCLOSURE);
     writeFileSync(join(dir, 'NOTICE.md'), [
       `frp ${FRP_VERSION}（https://github.com/fatedier/frp），Apache-2.0。`,
       '本包只做原样打包，未修改二进制；压缩包与可执行文件都按仓库里钉死的 sha256 校验。',
